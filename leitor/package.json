@@ -1,0 +1,8 @@
+{
+  "name": "garimpo-leitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Worker que busca o HTML de uma pagina do Garimpo para o navegador extrair o texto.",
+  "scripts": { "dev": "wrangler dev --port 8787" },
+  "devDependencies": { "wrangler": "4.172.1" }
+}

@@ -1,0 +1,7 @@
+name = "garimpo-leitor"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ORIGENS = "https://vagneramaral.github.io,http://localhost:8765"
+ITEMS_URL = "https://vagneramaral.github.io/garimpo/data/items.json"

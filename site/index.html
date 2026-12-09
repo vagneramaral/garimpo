@@ -41,6 +41,8 @@
   <div class="dbox" role="dialog" aria-modal="true" aria-labelledby="dlgCT">
     <h3 id="dlgCT">Ajustes</h3>
     <label class="fld">Nome do vault do Obsidian<input id="vault" type="text" autocomplete="off" spellcheck="false"></label>
+    <label class="fld">Endereço do leitor<input id="leitor" type="url" autocomplete="off" spellcheck="false"></label>
+    <p class="hint">Serviço que busca o texto da página para a nota. Em branco, usa o endereço padrão.</p>
     <p class="hint">O botão “Enviar ao Obsidian” cria a nota na pasta Clippings desse vault.</p>
     <div class="dact"><button class="btn" id="dlgCX" type="button">Fechar</button></div>
   </div>
@@ -48,6 +50,7 @@
 
 <div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastU" type="button">Desfazer</button></div>
 
+<script src="config.js"></script>
 <script src="app.js"></script>
 <script>if("serviceWorker" in navigator){addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}</script>
 </body>

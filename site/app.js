@@ -10,13 +10,14 @@ const $ = id => document.getElementById(id);
 const NOW = Date.now();
 
 // ---- estado local (lido, favoritos, vault) ----
-let ST = { read: {}, star: {}, vault: "OBSIDIAN" };
+let ST = { read: {}, star: {}, vault: "OBSIDIAN", leitor: "" };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
   if (s && typeof s === "object") {
     ST.read = s.read && typeof s.read === "object" ? s.read : {};
     ST.star = s.star && typeof s.star === "object" ? s.star : {};
     if (typeof s.vault === "string" && s.vault.trim()) ST.vault = s.vault;
+    if (typeof s.leitor === "string") ST.leitor = s.leitor;
   }
 } catch (e) { /* estado corrompido: começa vazio */ }
 for (const k of Object.keys(ST.read)) if (!(NOW - ST.read[k] < 40 * 864e5)) delete ST.read[k];
@@ -139,7 +140,7 @@ function drawRead() {
   h += '<p class="m2">' + esc(rotulo(i)) + (i.stub ? "" : " · " + esc(TIER[tierDe(i)] ? TIER[tierDe(i)][0] : "")) + (i.ts ? " · " + esc(full(i.ts)) : "") + "</p><h2>" + esc(i.t) + "</h2>";
   if (!i.stub) h += '<div class="chips">' + (i.g.length ? i.g.map(g => '<span class="chip">' + esc(TEMAS[g] || g) + "</span>").join("") : '<span class="chip">Sem tema</span>') + "</div>";
   h += i.r ? '<p class="sum">' + esc(i.r) + "</p>" : '<p class="sum nx">' + (i.stub ? "Este favorito saiu da janela de 30 dias; só o título e o link foram guardados." : "O feed e a página não trazem trecho.") + "</p>";
-  h += '<div class="acts"><a class="btn pri" href="' + esc(url(i.u)) + '" target="_blank" rel="noopener" id="orig">Abrir original</a><button class="btn' + (fv ? " on" : "") + '" type="button" data-star="' + esc(i.id) + '" aria-pressed="' + fv + '">' + STAR + (fv ? "Favorito" : "Favoritar") + '</button><a class="btn" id="obsA" href="' + esc(obsUrl(i)) + '">Enviar ao Obsidian</a><button class="btn" type="button" data-copy="' + esc(i.id) + '">Copiar nota</button><button class="btn" type="button" data-unread="' + esc(i.id) + '">' + (lido ? "Marcar não lido" : "Marcar lido") + "</button></div>";
+  h += '<div class="acts"><a class="btn pri" href="' + esc(url(i.u)) + '" target="_blank" rel="noopener" id="orig">Abrir original</a><button class="btn' + (fv ? " on" : "") + '" type="button" data-star="' + esc(i.id) + '" aria-pressed="' + fv + '">' + STAR + (fv ? "Favorito" : "Favoritar") + '</button><button class="btn" id="obsA" type="button" data-obs="' + esc(i.id) + '">Enviar ao Obsidian</button><button class="btn" type="button" data-copy="' + esc(i.id) + '">Copiar nota</button><button class="btn" type="button" data-unread="' + esc(i.id) + '">' + (lido ? "Marcar não lido" : "Marcar lido") + "</button></div>";
   if (!i.stub) {
     const tk = tierDe(i), rk = rank.get(i.id);
     h += '<div class="why"><h3>Por que está aqui</h3><div class="bars">';
@@ -190,21 +191,95 @@ function nomeArquivo(t) {
   if (s.length > 120) s = s.slice(0, 120).trim();
   return s || "Sem título";
 }
+const hojeLocal = () => { const h = new Date(); return h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0") + "-" + String(h.getDate()).padStart(2, "0"); };
+const yq = t => '"' + String(t ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\s*\n\s*/g, " ") + '"';
+function cabecalho(i, meta) {
+  const hoje = hojeLocal();
+  const dia = v => { const t = Date.parse(v || ""); return isNaN(t) ? "" : diaSP(t); };
+  const pub = dia(meta.published) || (i.d ? diaSP(Date.parse(i.d)) : hoje);
+  let autores = String(meta.author || "").split(/\s*,\s*|\s+and\s+/i).map(a => a.trim()).filter(Boolean);
+  if (!autores.length) autores = [i.v || nomeFonte(i)];
+  return "---\ntitle: " + yq(i.t) + "\nsource: " + yq(i.u) + "\nauthor:\n" + autores.map(a => "  - " + yq("[[" + a.replace(/[\[\]|]/g, "") + "]]")).join("\n") + "\npublished: " + pub + "\ncreated: " + hoje + "\ndescription: " + yq(meta.description || i.r || "") + '\ntags:\n  - "clippings"\nlido: false\n---\n';
+}
+// nota só com o resumo (reserva quando o texto não vem)
 function nota(i) {
-  const q = t => '"' + String(t ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\s*\n\s*/g, " ") + '"';
-  const h = new Date(), hoje = h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0") + "-" + String(h.getDate()).padStart(2, "0");
-  const pub = i.d ? diaSP(Date.parse(i.d)) : hoje;
-  const autor = i.v || nomeFonte(i);
-  return "---\ntitle: " + q(i.t) + "\nsource: " + q(i.u) + "\nauthor:\n  - " + q("[[" + autor + "]]") + "\npublished: " + pub + "\ncreated: " + hoje + "\ndescription: " + q(i.r || "") + '\ntags:\n  - "clippings"\nlido: false\n---\n' + (i.r ? i.r + "\n\n" : "") + "[Abrir original](" + i.u + ")\n";
+  return cabecalho(i, {}) + (i.r ? i.r + "\n\n" : "") + "[Abrir original](" + i.u + ")\n";
+}
+const leitorUrl = () => String(ST.leitor || (window.GARIMPO_CONFIG && window.GARIMPO_CONFIG.leitor) || "").trim().replace(/\/+$/, "");
+let defuddlePronto = null;
+function carregarDefuddle() {
+  if (window.Defuddle) return Promise.resolve();
+  if (!defuddlePronto) defuddlePronto = new Promise((ok, no) => {
+    const sc = document.createElement("script");
+    sc.src = "vendor/defuddle-0.19.13.full.js";
+    sc.onload = () => (window.Defuddle ? ok() : no(new Error("extrator não carregou")));
+    sc.onerror = () => { defuddlePronto = null; no(new Error("extrator indisponível")); };
+    document.head.appendChild(sc);
+  });
+  return defuddlePronto;
+}
+// Lê a página pelo Worker e devolve a nota completa. Lança Error com o motivo da falha.
+async function notaCompleta(i) {
+  const base = leitorUrl();
+  if (!base) throw new Error("leitor não configurado");
+  let r;
+  try { r = await fetch(base + "/pagina?url=" + encodeURIComponent(i.u)); }
+  catch (e) { throw new Error("leitor fora do ar"); }
+  if (!r.ok) {
+    let m = "leitor respondeu " + r.status;
+    try { const j = await r.json(); if (j && j.erro) m = j.erro; } catch (e) { /* sem corpo */ }
+    throw new Error(m);
+  }
+  const final = r.headers.get("X-Url-Final") || i.u;
+  const origem = r.headers.get("X-Origem") || "pagina";
+  const html = await r.text();
+  await carregarDefuddle();
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const bs = doc.createElement("base"); bs.href = final; doc.head.prepend(bs);
+  let res;
+  try { res = new window.Defuddle(doc, { markdown: true, url: final }).parse(); }
+  catch (e) { throw new Error("extração falhou"); }
+  const md = String((res && res.content) || "").trim();
+  if (!md) throw new Error("extração vazia");
+  return { texto: cabecalho(i, res) + md + "\n", chars: md.length, origem };
+}
+// Monta a nota; nunca lança. aviso != "" quando caiu para o resumo ou veio curto.
+async function montarNota(i) {
+  try {
+    const n = await notaCompleta(i);
+    let aviso = "";
+    if (n.chars < 1500 && (n.origem === "feed" || /(^|\.)medium\.com$/i.test(new URL(i.u).hostname))) aviso = "O texto veio curto: pode ser post só para membros.";
+    return { texto: n.texto, aviso, completa: true };
+  } catch (e) {
+    return { texto: nota(i), aviso: "Não consegui ler a página (" + e.message + "). Enviei só o resumo; para o texto inteiro, abra o original e use o Web Clipper.", completa: false };
+  }
 }
 function obsUrl(i) {
-  return "obsidian://new?vault=" + encodeURIComponent(ST.vault || "OBSIDIAN") + "&file=" + encodeURIComponent("Clippings/" + nomeArquivo(i.t)) + "&content=" + encodeURIComponent(nota(i));
+  return "obsidian://new?vault=" + encodeURIComponent(ST.vault || "OBSIDIAN") + "&file=" + encodeURIComponent("Clippings/" + nomeArquivo(i.t)) + "&clipboard";
 }
-async function copiar(btn, i) {
-  try { await navigator.clipboard.writeText(nota(i)); btn.textContent = "Copiada"; }
-  catch (e) { btn.textContent = "Não foi possível copiar"; }
-  setTimeout(() => { btn.textContent = "Copiar nota"; }, 2000);
+// Copia a nota (completa se possível). No mesmo gesto do clique, para o navegador aceitar a cópia assíncrona.
+async function copiarNota(i) {
+  let res = null;
+  const prom = montarNota(i).then(r => { res = r; return r; });
+  if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": prom.then(r => new Blob([r.texto], { type: "text/plain" })) })]);
+  } else {
+    await prom;
+    await navigator.clipboard.writeText(res.texto);
+  }
+  return res || await prom;
 }
+async function acao(btn, i, abrir) {
+  const rot = btn.dataset.rot || btn.textContent;
+  btn.dataset.rot = rot; btn.disabled = true; btn.textContent = "Lendo a página…";
+  try {
+    const r = await copiarNota(i);
+    if (abrir) { const u = obsUrl(i); window.garimpoUltimaUrl = u; location.href = u; }
+    aviso(r.aviso || (abrir ? "Nota enviada ao Obsidian." : "Nota copiada."), null);
+  } catch (e) { aviso("Não foi possível copiar a nota.", null); }
+  btn.disabled = false; btn.textContent = rot;
+}
+window.garimpoMontarNota = id => { const i = byId.get(id); return i ? montarNota(i).then(r => ({ ...r, url: obsUrl(i) })) : Promise.reject(new Error("item inexistente")); };
 
 // ---- diálogos e aviso ----
 const dlgs = ["dlgF", "dlgC"];
@@ -247,12 +322,14 @@ read.addEventListener("click", e => {
   if (t.dataset.back) { app.classList.remove("reading"); return; }
   if (t.dataset.star) { toggleStar(t.dataset.star); return; }
   if (t.dataset.unread) { toggleRead(t.dataset.unread); return; }
-  if (t.dataset.copy) { const i = getItem(t.dataset.copy); if (i) copiar(t, i); }
+  if (t.dataset.copy) { const i = getItem(t.dataset.copy); if (i) acao(t, i, false); return; }
+  if (t.dataset.obs) { const i = getItem(t.dataset.obs); if (i) acao(t, i, true); }
 });
 $("q").addEventListener("input", e => { S.q = e.target.value; drawList(); });
 $("fontesB").addEventListener("click", () => { if (D) abrirFontes(); });
-$("cfgB").addEventListener("click", () => { $("vault").value = ST.vault; $("dlgC").hidden = false; $("vault").focus(); });
+$("cfgB").addEventListener("click", () => { $("vault").value = ST.vault; $("leitor").value = ST.leitor || ""; $("leitor").placeholder = (window.GARIMPO_CONFIG && window.GARIMPO_CONFIG.leitor) || ""; $("dlgC").hidden = false; $("vault").focus(); });
 $("vault").addEventListener("input", e => { ST.vault = e.target.value.trim() || "OBSIDIAN"; save(); drawRead(); });
+$("leitor").addEventListener("input", e => { ST.leitor = e.target.value.trim(); save(); });
 $("dlgFX").addEventListener("click", fechar);
 $("dlgCX").addEventListener("click", fechar);
 for (const d of dlgs) $(d).addEventListener("click", e => { if (e.target.id === d) fechar(); });

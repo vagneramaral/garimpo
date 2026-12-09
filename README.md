@@ -40,9 +40,18 @@ Acrescente uma entrada em `fontes.yml`:
 
 Fontes sem resposta por 3 rodadas seguidas entram em `data/alertas.txt` e abrem a issue "Fontes sem resposta".
 
+## Leitor (nota completa no Obsidian)
+
+O botão "Enviar ao Obsidian" pede o HTML da página ao Worker `leitor/` (Cloudflare), e o navegador extrai o texto com o [Defuddle](https://github.com/kepano/defuddle) (`site/vendor/`), o extrator do Obsidian Web Clipper. A nota vai pela área de transferência para `obsidian://new?…&clipboard`.
+
+- O Worker só busca URLs que estão no `items.json` publicado e só responde às origens de `ORIGENS`. Ele não guarda texto.
+- Site que barra o Worker (Medium e domínios do Medium): o Worker procura o post no feed RSS do blog. Post que já saiu do feed, ou site que barra também o feed, vai só com o resumo, com aviso.
+- Deploy: `cd leitor && npm ci && npx wrangler deploy`. O endereço fica em `site/config.js` e pode ser trocado na engrenagem do app.
+
 ## Estrutura
 
 - `coletar.py`, `fontes.yml`, `perfil.yml`: coleta e pontuação.
 - `data/`: estado entre rodadas e alertas.
 - `site/`: app (PWA) e `site/data/items.json`.
+- `leitor/`: Worker que busca a página para a nota completa.
 - `.github/workflows/coleta.yml`: coleta, testes, publicação dos dados e deploy.
