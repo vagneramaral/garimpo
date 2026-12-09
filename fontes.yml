@@ -28,6 +28,16 @@ fontes:
     excluir_slugs: []
     descricao_generica: "Anthropic is an AI safety and research company"
 
+  - id: linkedin-eng
+    nome: "LinkedIn Engineering"
+    tipo: html
+    url: "https://www.linkedin.com/blog/engineering"
+    tier: emp
+    base: "https://www.linkedin.com"
+    padrao_link: "^/blog/engineering/[a-z0-9-]+/[a-z0-9-]+$"
+    excluir_slugs: []
+    descricao_generica: ""
+
   # --- Fabricantes de ferramentas ---
   - {id: claude, nome: "Claude Blog", tipo: rss, url: "https://claude.com/blog/rss.xml", tier: fer}
   - {id: databricks, nome: "Databricks", tipo: rss, url: "https://www.databricks.com/feed", tier: fer}

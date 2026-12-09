@@ -31,7 +31,8 @@ CORTE = 45
 TOPN = 10
 MEIA_VIDA = 3
 MAX_NOVOS_HTML = 15
-MAX_PAGINAS_RESUMO = 20
+MAX_PAGINAS_RESUMO = 25
+GENERICO_MIN_URLS = 3
 MAX_HN = 60
 HN_CACHE_S = 6 * 3600
 RESUMO_MAX = 320
@@ -104,7 +105,7 @@ def id_de(url_norm):
 # ----------------------------------------------------------------- texto
 
 FOTO_RE = re.compile(r"\b(?:photo|image|imagem|foto)\s+(?:by|de|por)\b[^.]*?\b(?:on|no|em)\s+(?:unsplash|pexels|pixabay)\b", re.I)
-AUTOR_RE = re.compile(r"^(?:written\s+)?by\b|^authors?\s*:|^texto escrito\b|^por\s+[A-ZÀ-Ú]", re.I)
+AUTOR_RE = re.compile(r"^(?:written\s+)?by\b|^co-?authors?\b|^co-?authored\b|^authors?\s*:|^texto escrito\b|^por\s+[A-ZÀ-Ú]", re.I)
 CARGO_RE = re.compile(r"\b(?:engineer|scientist|manager|director|lead|head|architect|analyst|engenheir[oa]|cientista)\b", re.I)
 BLOCOS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote"]
 
@@ -151,7 +152,7 @@ def limpar_resumo(texto, titulo=None):
 
 def generica(desc, extras=()):
     d = (desc or "").strip().lower()
-    return not d or any(d.startswith(g.lower()) for g in tuple(GENERICAS) + tuple(extras))
+    return not d or any(d.startswith(g.lower()) for g in tuple(GENERICAS) + tuple(x for x in extras if x))
 
 
 # ----------------------------------------------------------------- perfil
@@ -284,11 +285,65 @@ def baixar(url, **kw):
     return requests.get(url, headers=UA, timeout=TIMEOUT, **kw)
 
 
-def meta_desc(soup, extras=()):
+def meta_desc(soup, extras=(), titulo=None):
     for attrs in ({"property": "og:description"}, {"name": "description"}):
         m = soup.find("meta", attrs=attrs)
         if m and m.get("content") and not generica(m["content"], extras):
-            return limpar_resumo(m["content"])
+            r = limpar_resumo(m["content"], titulo)
+            if r:
+                return r
+    return None
+
+
+def primeiro_paragrafo(soup, titulo=None, extras=()):
+    corpo = soup.find("article") or soup.find("main") or soup
+    for p in corpo.find_all("p"):
+        t = limpar_html(p.get_text(" "), titulo)
+        if len(t) >= 80 and not AUTOR_RE.search(t) and not generica(t, extras):
+            return limpar_resumo(t, titulo)
+    return None
+
+
+def resumo_da_pagina(soup, titulo=None, extras=()):
+    """og:description, depois meta description, depois o 1º parágrafo do article/main (80+ caracteres)."""
+    return meta_desc(soup, extras, titulo) or primeiro_paragrafo(soup, titulo, extras)
+
+
+def texto_generico(cache, fonte_de_url, minimo=GENERICO_MIN_URLS):
+    """Textos que se repetem em `minimo`+ URLs da mesma fonte são descrição genérica do site."""
+    conta = {}
+    for u, txt in cache.items():
+        if txt:
+            conta.setdefault((fonte_de_url.get(u), txt), set()).add(u)
+    return {k for k, us in conta.items() if k[0] is not None and len(us) >= minimo}
+
+
+def data_publicacao(texto_ou_soup):
+    """Data de publicação: aceita ISO com hora, AAAA-M-D (sem zero) e meta article:published_time."""
+    soup = texto_ou_soup if hasattr(texto_ou_soup, "find_all") else BeautifulSoup(texto_ou_soup, "html.parser")
+    html = str(soup)
+    cand = []
+    m = re.search(r'datePublished\\?"\s*:\s*\\?"([^"\\]+)', html)
+    if m:
+        cand.append(m.group(1))
+    meta = soup.find("meta", property="article:published_time")
+    if meta and meta.get("content"):
+        cand.append(meta["content"])
+    cand += [e["data-published-date"] for e in soup.find_all(attrs={"data-published-date": True})]
+    cand += [t.get("datetime") for t in soup.find_all("time") if t.get("datetime")]
+    m2 = re.search(r'dateTime="([^"]+)"', html)
+    if m2:
+        cand.append(m2.group(1))
+    for c in cand:
+        c = c.strip()
+        mm = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", c)
+        try:
+            if mm:
+                return datetime(int(mm.group(1)), int(mm.group(2)), int(mm.group(3)), tzinfo=timezone.utc)
+            dt = parse_iso(c) if "T" in c else datetime.fromisoformat(c).replace(tzinfo=timezone.utc)
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
     return None
 
 
@@ -351,27 +406,8 @@ def ler_artigo_anthropic(url, fonte, contadores):
     soup = BeautifulSoup(r.text, "html.parser")
     og = soup.find("meta", property="og:title")
     titulo = limpar_html(og["content"]) if og and og.get("content") else limpar_html(soup.title.string if soup.title else "")
-    data = None
-    m = re.search(r'datePublished\\?"\s*:\s*\\?"([^"\\]+)', r.text)
-    cand = [m.group(1)] if m else []
-    cand += [t.get("datetime") for t in soup.find_all("time") if t.get("datetime")]
-    m2 = re.search(r'dateTime="([^"]+)"', r.text)
-    if m2:
-        cand.append(m2.group(1))
-    for c in cand:
-        try:
-            dt = parse_iso(c) if "T" in c else datetime.fromisoformat(c).replace(tzinfo=timezone.utc)
-            data = dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-            break
-        except ValueError:
-            continue
-    resumo = None
-    corpo = soup.find("article") or soup.find("main") or soup
-    for p in corpo.find_all("p"):
-        t = limpar_html(p.get_text(" "))
-        if len(t) >= 80 and not generica(t, (fonte.get("descricao_generica") or "",)):
-            resumo = limpar_resumo(t)
-            break
+    data = data_publicacao(soup)
+    resumo = primeiro_paragrafo(soup, None, (fonte.get("descricao_generica") or "",))
     return {"t": titulo, "u": url, "d": data, "r": resumo, "cats": [], "autor": None, "sem_query": False}
 
 
@@ -455,6 +491,8 @@ def carregar_estado():
     e.setdefault("hn", {})
     e.setdefault("fontes", {})
     e.setdefault("vistos", {})
+    e.setdefault("resumos", {})
+    e.setdefault("genericos", [])
     return e
 
 
@@ -468,7 +506,7 @@ def main():
     fontes = cfg["fontes"]
     por_id = {f["id"]: f for f in fontes}
     estado = carregar_estado()
-    contadores = {"paginas": 0, "paginas_anthropic": 0, "relidas": 0, "hn": 0}
+    contadores = {"paginas_resumo": 0, "paginas": 0, "paginas_anthropic": 0, "relidas": 0, "hn": 0}
 
     # 1) coleta em paralelo
     def tarefa(f):
@@ -509,23 +547,49 @@ def main():
             }
             novos_ids.add(iid)
 
-    # 3) resumo por página para itens NOVOS sem resumo
-    sem = [estado["itens"][i] for i in novos_ids
-           if not estado["itens"][i]["r"] and por_id[estado["itens"][i]["s"]]["tipo"] == "rss"]
-    sem = sem[:MAX_PAGINAS_RESUMO]
+    # 3) resumo pela página para itens RSS sem resumo (mais recentes primeiro, com cache no estado)
+    resumos = estado["resumos"]
+    fonte_de_url = {v["u"]: v["s"] for v in estado["itens"].values()}
+    sem = sorted([v for v in estado["itens"].values()
+                  if not v["r"] and v["u"] not in resumos and por_id.get(v["s"], {}).get("tipo") == "rss"],
+                 key=lambda v: v["d"], reverse=True)[:MAX_PAGINAS_RESUMO]
+
+    genericos = {tuple(x) for x in estado["genericos"]}
+    paragrafos = {}
 
     def ler_meta(it):
         try:
-            r = baixar(it["u"])
+            r = requests.get(it["u"], headers=UA, timeout=10)
             r.raise_for_status()
             with _lock:
                 contadores["paginas"] += 1
-            return it, meta_desc(BeautifulSoup(r.text, "html.parser"))
+                contadores["paginas_resumo"] += 1
+            soup = BeautifulSoup(r.text, "html.parser")
+            extras = (por_id[it["s"]].get("descricao_generica") or "",)
+            m = meta_desc(soup, extras, it["t"])
+            par = primeiro_paragrafo(soup, it["t"], extras)
+            return it, m, par
         except Exception:
-            return it, None
+            return it, False, None  # erro de rede: tenta de novo na próxima rodada
     with ThreadPoolExecutor(8) as ex:
-        for it, desc in ex.map(ler_meta, sem):
-            it["r"] = desc
+        for it, m, par in ex.map(ler_meta, sem):
+            if m is False:
+                continue
+            paragrafos[it["u"]] = par
+            resumos[it["u"]] = m or par or ""
+            if m and (it["s"], m) in genericos:
+                resumos[it["u"]] = par or ""
+    novos_gen = texto_generico(resumos, fonte_de_url)
+    for k in novos_gen:
+        genericos.add(k)
+        for u, txt in list(resumos.items()):
+            if (fonte_de_url.get(u), txt) == k:
+                resumos[u] = paragrafos.get(u) or ""
+    estado["genericos"] = sorted(genericos)
+    for v in estado["itens"].values():
+        if not v["r"] and resumos.get(v["u"]):
+            v["r"] = resumos[v["u"]]
+    estado["resumos"] = {u: x for u, x in resumos.items() if u in fonte_de_url}
 
     # 4) poda do estado e janela de 30 dias
     corte_estado = agora_ - timedelta(days=ESTADO_DIAS)
@@ -643,7 +707,7 @@ def main():
     (RAIZ / "site" / "data").mkdir(parents=True, exist_ok=True)
     (RAIZ / "site" / "data" / "items.json").write_text(
         json.dumps(saida, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    estado_out = {"itens": estado["itens"], "hn": estado["hn"], "fontes": estado["fontes"], "vistos": estado["vistos"]}
+    estado_out = {"itens": estado["itens"], "hn": estado["hn"], "fontes": estado["fontes"], "vistos": estado["vistos"], "resumos": estado["resumos"], "genericos": estado["genericos"]}
     (RAIZ / "data" / "estado.json").write_text(
         json.dumps(estado_out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
@@ -657,7 +721,7 @@ def main():
     print(f"filtrados (nota estimada < {CORTE}): {filtrados}")
     print(f"agrupados: {agrupados}")
     print(f"consultas HN: {contadores['hn']}")
-    print(f"paginas de artigo lidas: {contadores['paginas']} (Anthropic: {contadores['paginas_anthropic']}, relidas: {contadores['relidas']})")
+    print(f"paginas de artigo lidas: {contadores['paginas']} (resumo: {contadores['paginas_resumo']}, Anthropic: {contadores['paginas_anthropic']}, relidas: {contadores['relidas']})")
     print(f"alertas: {len(alertas)} · {time.time() - t0:.1f}s")
 
 

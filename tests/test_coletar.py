@@ -133,5 +133,76 @@ class Resumo(unittest.TestCase):
         self.assertTrue(r.endswith("…") and len(r) <= 321)
 
 
+class ResumoDaPagina(unittest.TestCase):
+    PARA = "<p>" + "Um parágrafo longo o bastante para valer como resumo do artigo, com mais de oitenta caracteres. " + "</p>"
+
+    def soup(self, h):
+        return c.BeautifulSoup(h, "html.parser")
+
+    def test_og_vence_meta_e_paragrafo(self):
+        s = self.soup('<head><meta property="og:description" content="Resumo og"><meta name="description" content="Resumo meta"></head><body><article>' + self.PARA + '</article></body>')
+        self.assertEqual(c.resumo_da_pagina(s, "T"), "Resumo og")
+
+    def test_meta_description_vence_paragrafo(self):
+        s = self.soup('<head><meta name="description" content="Resumo meta"></head><body><article>' + self.PARA + '</article></body>')
+        self.assertEqual(c.resumo_da_pagina(s, "T"), "Resumo meta")
+
+    def test_paragrafo_quando_nao_ha_meta(self):
+        s = self.soup('<body><article><p>curto</p>' + self.PARA + '</article></body>')
+        self.assertTrue(c.resumo_da_pagina(s, "T").startswith("Um parágrafo longo"))
+
+    def test_pula_linha_de_coautores(self):
+        s = self.soup('<article><p>Co-authors: Co-authored by Fulano de Tal, Co-authored by Beltrano da Silva, Co-authored by Ciclano de Souza</p>' + self.PARA + '</article>')
+        self.assertTrue(c.resumo_da_pagina(s, "T").startswith("Um parágrafo"))
+
+    def test_sem_nada(self):
+        self.assertIsNone(c.resumo_da_pagina(self.soup("<body><p>curto</p></body>"), "T"))
+
+    def test_meta_generica_cai_para_paragrafo(self):
+        s = self.soup('<head><meta property="og:description" content="Site padrão"></head><body><main>' + self.PARA + '</main></body>')
+        self.assertTrue(c.resumo_da_pagina(s, "T", ("Site padrão",)).startswith("Um parágrafo"))
+
+
+class DescricaoGenerica(unittest.TestCase):
+    def test_extra_vazio_nao_torna_tudo_generico(self):
+        self.assertFalse(c.generica("Texto qualquer", ("",)))
+
+    def test_repetida_em_3_urls_da_mesma_fonte(self):
+        cache = {"u1": "Texto do site", "u2": "Texto do site", "u3": "Texto do site", "u4": "Único"}
+        fonte = {"u1": "a", "u2": "a", "u3": "a", "u4": "a"}
+        self.assertEqual(c.texto_generico(cache, fonte), {("a", "Texto do site")})
+
+    def test_2_urls_nao_bastam(self):
+        cache = {"u1": "Texto", "u2": "Texto"}
+        self.assertEqual(c.texto_generico(cache, {"u1": "a", "u2": "a"}), set())
+
+    def test_fontes_diferentes_nao_somam(self):
+        cache = {"u1": "Texto", "u2": "Texto", "u3": "Texto"}
+        self.assertEqual(c.texto_generico(cache, {"u1": "a", "u2": "b", "u3": "c"}), set())
+
+
+class DataPublicacao(unittest.TestCase):
+    def test_data_sem_zero_do_linkedin(self):
+        h = '<p data-published-date="2026-12-1">December 1, 2026</p>'
+        self.assertEqual(c.data_publicacao(h).date().isoformat(), "2026-12-01")
+
+    def test_meta_article_published_time(self):
+        h = '<meta property="article:published_time" content="2026-11-20T10:00:00Z">'
+        self.assertEqual(c.data_publicacao(h).date().isoformat(), "2026-11-20")
+
+    def test_sem_data(self):
+        self.assertIsNone(c.data_publicacao("<p>nada</p>"))
+
+
+class LinkedinListagem(unittest.TestCase):
+    def test_padrao_de_link(self):
+        import re
+        f = next(x for x in yaml.safe_load((Path(c.__file__).parent / "fontes.yml").read_text(encoding="utf-8"))["fontes"] if x["id"] == "linkedin-eng")
+        p = re.compile(f["padrao_link"])
+        self.assertTrue(p.match("/blog/engineering/infrastructure/liger-kernel-towards-a-multi-dsl-kernel-library"))
+        self.assertFalse(p.match("/blog/engineering/infrastructure"))
+        self.assertFalse(p.match("/blog/engineering/a/b/c"))
+
+
 if __name__ == "__main__":
     unittest.main()
