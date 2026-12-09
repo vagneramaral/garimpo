@@ -27,6 +27,7 @@ fontes:
     padrao_link: "^/research/[a-z0-9-]+$"
     excluir_slugs: []
     descricao_generica: "Anthropic is an AI safety and research company"
+  - {id: claude-dev, nome: "claude.dev", tipo: rss, url: "https://claude.dev/rss.xml", tier: emp}
 
   - id: linkedin-eng
     nome: "LinkedIn Engineering"
