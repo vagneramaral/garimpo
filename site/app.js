@@ -199,7 +199,7 @@ function cabecalho(i, meta) {
   const pub = dia(meta.published) || (i.d ? diaSP(Date.parse(i.d)) : hoje);
   let autores = String(meta.author || "").split(/\s*,\s*|\s+and\s+/i).map(a => a.trim()).filter(Boolean);
   if (!autores.length) autores = [i.v || nomeFonte(i)];
-  return "---\ntitle: " + yq(i.t) + "\nsource: " + yq(i.u) + "\nauthor:\n" + autores.map(a => "  - " + yq("[[" + a.replace(/[\[\]|]/g, "") + "]]")).join("\n") + "\npublished: " + pub + "\ncreated: " + hoje + "\ndescription: " + yq(meta.description || i.r || "") + '\ntags:\n  - "clippings"\nlido: false\n---\n';
+  return "---\ntitle: " + yq(i.t) + "\nsource: " + yq(i.u) + "\nauthor:\n" + autores.map(a => "  - " + yq("[[" + a.replace(/[\[\]|]/g, "") + "]]")).join("\n") + "\npublished: " + pub + "\ncreated: " + hoje + "\ndescription: " + yq(i.r || meta.description || "") + '\ntags:\n  - "clippings"\nlido: false\n---\n';
 }
 // nota só com o resumo (reserva quando o texto não vem)
 function nota(i) {

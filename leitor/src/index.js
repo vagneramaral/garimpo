@@ -31,9 +31,12 @@ function json(obj, status, extra) {
   return new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...(extra || {}) } });
 }
 
-async function permitidas(env) {
-  if (listaCache.set && Date.now() < listaCache.ate) return listaCache.set;
-  const r = await fetch(env.ITEMS_URL, { cf: { cacheTtl: 600 } });
+async function permitidas(env, forcar) {
+  if (!forcar && listaCache.set && Date.now() < listaCache.ate) return listaCache.set;
+  // Forçar: a coleta acabou de publicar post novo. A query fura o cache do GitHub Pages.
+  const r = forcar
+    ? await fetch(env.ITEMS_URL + "?t=" + Date.now(), { cache: "no-store" })
+    : await fetch(env.ITEMS_URL, { cf: { cacheTtl: 600 } });
   if (!r.ok) throw new Error("items.json respondeu " + r.status);
   const d = await r.json();
   const set = new Set();
@@ -44,7 +47,7 @@ async function permitidas(env) {
       for (const x of cand) { if (typeof x === "string" && /^https?:\/\//i.test(x)) { const b = norm(x); if (b) set.add(b); } }
     }
   }
-  listaCache = { set, ate: Date.now() + 10 * 60 * 1000 };
+  listaCache = { set, ate: Date.now() + 10 * 60 * 1000, lida: Date.now() };
   return set;
 }
 
@@ -79,6 +82,9 @@ export default {
     if (!alvo) return json({ erro: "url invalida" }, 400, h);
     let lista;
     try { lista = await permitidas(env); } catch (e) { return json({ erro: "lista indisponivel: " + e.message }, 502, h); }
+    if (!lista.has(alvo) && Date.now() - (listaCache.lida || 0) > 60 * 1000) {
+      try { lista = await permitidas(env, true); } catch { /* fica a lista anterior */ }
+    }
     if (!lista.has(alvo)) return json({ erro: "url fora do Garimpo" }, 403, h);
 
     const cache = caches.default;

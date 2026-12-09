@@ -1,4 +1,4 @@
-const VERSAO = "garimpo-shell-v2";
+const VERSAO = "garimpo-shell-v3";
 const SHELL = ["./", "index.html", "app.css", "app.js", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -24,6 +24,11 @@ self.addEventListener("fetch", e => {
     }).catch(() => caches.match("data/items.json")));
     return;
   }
-  // shell: cache primeiro
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then(r => r || fetch(req)));
+  // shell: responde do cache e atualiza em segundo plano (a próxima abertura já vem nova)
+  e.respondWith(caches.open(VERSAO).then(async c => {
+    const guardada = await c.match(req, { ignoreSearch: true });
+    const rede = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => guardada);
+    if (guardada) { e.waitUntil(rede); return guardada; }
+    return rede;
+  }));
 });
