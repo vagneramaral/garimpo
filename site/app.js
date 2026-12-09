@@ -439,7 +439,7 @@ async function sincronizar() {
   const env = {}; for (const id of ids) env[id] = ST.em[id];
   let sobra = false;
   try {
-    const r = await fetch(base + "/sync", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + ST.sync.chave }, body: JSON.stringify({ desde: ST.sync.desde || 0, marcas: ids.map(marcaDe) }) });
+    const r = await fetch(base + "/sync", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + ST.sync.chave }, body: JSON.stringify({ desde: ST.sync.desde ? Math.max(0, ST.sync.desde - 300000) : 0, marcas: ids.map(marcaDe) }) });
     if (r.status === 401) throw new Error("chave recusada");
     if (r.status === 403) throw new Error("origem recusada");
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -463,6 +463,9 @@ function drawSync() {
   $("syncB").hidden = !ligada; $("syncX").hidden = !ligada;
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sincronizar(); });
+// Janela que volta ao foco ou à rede também sincroniza; o "desde" relê 5 min para não perder marca gravada em outro aparelho no mesmo instante.
+addEventListener("focus", () => sincronizar());
+addEventListener("online", () => sincronizar());
 setInterval(() => { if (document.visibilityState === "visible") sincronizar(); }, 120000);
 
 // ---- eventos ----
