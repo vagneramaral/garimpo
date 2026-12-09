@@ -12,7 +12,8 @@ const NOW = Date.now();
 // ---- estado local (lido, favoritos, vault) ----
 let ST = { read: {}, star: {}, desc: {}, em: {}, pend: {}, info: {}, sync: { chave: "", desde: 0, ultima: 0, erro: "" }, vault: "OBSIDIAN", leitor: "" };
 const objeto = v => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
-try {
+// Lê o estado gravado. Também roda quando outra aba grava (evento storage), para uma aba antiga não apagar a chave da sincronia.
+function lerEstado() { try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
   if (s && typeof s === "object") {
     ST.read = s.read && typeof s.read === "object" ? s.read : {};
@@ -23,7 +24,8 @@ try {
     const y = objeto(s.sync);
     ST.sync = { chave: typeof y.chave === "string" ? y.chave : "", desde: Number(y.desde) || 0, ultima: Number(y.ultima) || 0, erro: typeof y.erro === "string" ? y.erro : "" };
   }
-} catch (e) { /* estado corrompido: começa vazio */ }
+} catch (e) { /* estado corrompido: começa vazio */ } }
+lerEstado();
 for (const k of Object.keys(ST.read)) if (!(NOW - ST.read[k] < 40 * 864e5)) delete ST.read[k];
 for (const k of Object.keys(ST.desc)) if (!(NOW - ST.desc[k] < 120 * 864e5)) delete ST.desc[k];
 for (const k of Object.keys(ST.info)) if (!ST.read[k] && !ST.star[k] && !ST.desc[k] && !ST.pend[k]) { delete ST.info[k]; if (!(NOW - (ST.em[k] || 0) < 120 * 864e5)) delete ST.em[k]; }
@@ -465,6 +467,12 @@ function drawSync() {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sincronizar(); });
 // Janela que volta ao foco ou à rede também sincroniza; o "desde" relê 5 min para não perder marca gravada em outro aparelho no mesmo instante.
 addEventListener("focus", () => sincronizar());
+addEventListener("storage", e => {
+  if (e.key !== KEY) return;
+  lerEstado();
+  if (D) { calcular(); if (S.sel && !getItem(S.sel)) S.sel = null; draw(); }
+  drawSync();
+});
 addEventListener("online", () => sincronizar());
 setInterval(() => { if (document.visibilityState === "visible") sincronizar(); }, 120000);
 
