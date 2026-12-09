@@ -3,6 +3,7 @@
 const MAX_BYTES = 5 * 1024 * 1024;
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 let listaCache = { ate: 0, set: null };
+let ultimaForcada = 0; // limita a releitura forçada a 1 por minuto
 
 function norm(u) {
   try {
@@ -47,7 +48,7 @@ async function permitidas(env, forcar) {
       for (const x of cand) { if (typeof x === "string" && /^https?:\/\//i.test(x)) { const b = norm(x); if (b) set.add(b); } }
     }
   }
-  listaCache = { set, ate: Date.now() + 10 * 60 * 1000, lida: Date.now() };
+  listaCache = { set, ate: Date.now() + 10 * 60 * 1000 };
   return set;
 }
 
@@ -82,7 +83,8 @@ export default {
     if (!alvo) return json({ erro: "url invalida" }, 400, h);
     let lista;
     try { lista = await permitidas(env); } catch (e) { return json({ erro: "lista indisponivel: " + e.message }, 502, h); }
-    if (!lista.has(alvo) && Date.now() - (listaCache.lida || 0) > 60 * 1000) {
+    if (!lista.has(alvo) && Date.now() - ultimaForcada > 60 * 1000) {
+      ultimaForcada = Date.now();
       try { lista = await permitidas(env, true); } catch { /* fica a lista anterior */ }
     }
     if (!lista.has(alvo)) return json({ erro: "url fora do Garimpo" }, 403, h);
