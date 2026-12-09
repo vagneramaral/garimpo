@@ -1,0 +1,83 @@
+# Perfil de interesse do Garimpo. Casamento por palavra inteira, sem diferenciar maiúsculas;
+# espaço e hífen são equivalentes dentro de uma frase.
+temas:
+  dad:
+    nome: "Engenharia de dados"
+    palavras: [data engineering, pipeline, pipelines, etl, elt, dbt, spark, airflow, dagster, kafka, streaming, warehouse, data warehouse, lakehouse, iceberg, delta lake, snowflake, databricks, bigquery, redshift, duckdb, sql, data quality, data platform, orchestration, cdc, parquet, query engine, velox, data lake, data catalog, data contract, engenharia de dados, pipeline de dados]
+  ana:
+    nome: "Analytics e métricas"
+    palavras: [analytics, analytics engineering, metrics, metric, semantic layer, semantic view, semantic views, bi, power bi, looker, dashboard, dashboards, a/b, a/b test, a/b tests, experiment, experiments, experimentation, causal, uplift, forecasting, kpi, kpis, measurement, cost allocation, profitability, statistics, camada semântica, métricas, indicadores]
+  ia:
+    nome: "IA e agentes"
+    palavras: [llm, llms, agent, agents, agentic, ai, genai, generative, rag, retrieval, embeddings, prompt, prompts, claude, gpt, gemini, mcp, model context protocol, evals, eval, tokens, copilot, codex, inference, inteligência artificial, agentes]
+  ml:
+    nome: "ML e pesquisa"
+    palavras: [machine learning, model training, reasoning, fine-tuning, fine tuning, research, transformer, transformers, recommendation, recommender, ranking, deep learning, neural, neural network, aprendizado de máquina, pesquisa]
+  pla:
+    nome: "Plataforma"
+    palavras: [infrastructure, platform, kubernetes, observability, reliability, outage, incident, latency, scaling, security, open source, developer portal, devops, ci, ci/cd, infraestrutura, plataforma, segurança]
+
+interesses:
+  # rótulo: peso, ou rótulo: {peso, termos}. Cada rótulo soma uma vez só, mesmo com vários termos casados.
+  "camada semântica": {peso: 12, termos: [semantic layer, semantic layers, camada semântica]}
+  "semantic views": {peso: 10, termos: [semantic view, semantic views]}
+  "dbt": 10
+  "analytics engineering": 10
+  "text-to-sql": {peso: 9, termos: [text-to-sql, text to sql, nl2sql]}
+  "snowflake": 8
+  "dagster": 8
+  "data quality": 8
+  "data contracts": {peso: 8, termos: [data contract, data contracts]}
+  "data modeling": {peso: 7, termos: [data modeling, data modelling]}
+  "claude code": 7
+  "experimentação": {peso: 6, termos: [a/b test, a/b tests, a/b testing, experimentation]}
+  "rateio de custos": {peso: 6, termos: [cost allocation]}
+  "finops": 6
+  "custo de tokens": {peso: 6, termos: [token cost, token costs, token budget, token budgets]}
+  "agentes": {peso: 6, termos: [agent, agents, agentic, agentes]}
+  "mcp": {peso: 6, termos: [mcp, model context protocol]}
+  "data platform": {peso: 6, termos: [data platform, data platforms]}
+  "métricas": {peso: 5, termos: [metrics, métricas]}
+  "inferência causal": {peso: 5, termos: [causal inference, causal]}
+  "uplift": 5
+  "evals": 5
+  "iceberg": 5
+  "duckdb": 5
+  "claude": 5
+  "tokens": 5
+  "governança": {peso: 5, termos: [governance, governança]}
+  "airflow": 5
+  "sql": 4
+  "spark": 4
+  "lakehouse": 4
+  "rag": 4
+  "llm": {peso: 4, termos: [llm, llms]}
+  "pii": 4
+  "privacidade": {peso: 4, termos: [privacy, privacidade]}
+  "kpi": {peso: 4, termos: [kpi, kpis]}
+  "observability": 3
+  "streaming": 3
+
+# Penalidades (só a maior vale). Valores negativos.
+penalidades:
+  corporativo: -25
+  introdutorio: -20
+  fora_do_tema: -15
+  categorias_corporativas: [company, news, announcements, customer stories, startup, events, partners]
+  # trechos de título (regex, sem diferenciar maiúsculas) com o motivo curto
+  titulos_corporativos:
+    - ["\\bopens\\b", "abertura de escritório ou unidade"]
+    - ["new office", "escritório novo"]
+    - ["expands?\\b.*\\bpresence", "expansão de presença"]
+    - ["\\bpartnership\\b", "parceria"]
+    - ["partners? with", "parceria"]
+    - ["appoints?", "nomeação"]
+    - ["joins?\\b.*\\bboard", "conselho"]
+    - ["\\braises?\\b", "captação"]
+    - ["\\bfunding\\b", "captação"]
+    - ["webinar", "webinar"]
+    - ["customer story", "história de cliente"]
+    - ["named a leader", "prêmio ou ranking"]
+    - ["recognized as", "prêmio ou ranking"]
+  introdutorio_inicio: ["what is", "what are", "introduction to", "an introduction", "a beginner", "getting started with"]
+  introdutorio_contem: ["101", "for beginners", "explained"]

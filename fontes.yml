@@ -1,0 +1,63 @@
+# Tiers e pesos: emp=26, aut=24, fer=22, med=10 (ver perfil.yml / coletar.py)
+tiers:
+  emp: {nome: "Engenharia de empresa", peso: 26}
+  aut: {nome: "Autor curado", peso: 24}
+  fer: {nome: "Fabricante de ferramenta", peso: 22}
+  med: {nome: "Medium aberto", peso: 10}
+
+fontes:
+  # --- Engenharia de empresas ---
+  - {id: netflix, nome: "Netflix TechBlog", tipo: rss, url: "https://netflixtechblog.com/feed", tier: emp}
+  - {id: airbnb, nome: "Airbnb Tech", tipo: rss, url: "https://medium.com/feed/airbnb-engineering", tier: emp}
+  - {id: pinterest, nome: "Pinterest Engineering", tipo: rss, url: "https://medium.com/feed/pinterest-engineering", tier: emp}
+  - {id: spotify, nome: "Spotify Engineering", tipo: rss, url: "https://engineering.atspotify.com/feed/", tier: emp}
+  - {id: meta, nome: "Meta Engineering", tipo: rss, url: "https://engineering.fb.com/feed/", tier: emp}
+  - {id: stripe, nome: "Stripe", tipo: rss, url: "https://stripe.com/blog/feed.rss", tier: emp}
+  - {id: nubank, nome: "Nubank Building", tipo: rss, url: "https://building.nubank.com/feed/", tier: emp}
+  - {id: github, nome: "GitHub Engineering", tipo: rss, url: "https://github.blog/engineering/feed/", tier: emp}
+  - {id: slack, nome: "Slack Engineering", tipo: rss, url: "https://slack.engineering/feed/", tier: emp}
+  - {id: ifood, nome: "iFood Tech", tipo: rss, url: "https://medium.com/feed/ifood-tech", tier: emp}
+  - {id: meli, nome: "Mercado Livre Tech", tipo: rss, url: "https://medium.com/feed/mercadolibre-tech", tier: emp}
+  - id: anthropic-eng
+    nome: "Anthropic Engineering"
+    tipo: html
+    url: "https://www.anthropic.com/engineering"
+    tier: emp
+    base: "https://www.anthropic.com"
+    padrao_link: "^/research/[a-z0-9-]+$"
+    excluir_slugs: []
+    descricao_generica: "Anthropic is an AI safety and research company"
+
+  # --- Fabricantes de ferramentas ---
+  - {id: claude, nome: "Claude Blog", tipo: rss, url: "https://claude.com/blog/rss.xml", tier: fer}
+  - {id: databricks, nome: "Databricks", tipo: rss, url: "https://www.databricks.com/feed", tier: fer}
+  - {id: snowflake, nome: "Snowflake Builders", tipo: rss, url: "https://medium.com/feed/snowflake", tier: fer}
+  - {id: dbt, nome: "dbt Labs", tipo: rss, url: "https://www.getdbt.com/blog/rss.xml", tier: fer}
+  - {id: cloudflare, nome: "Cloudflare", tipo: rss, url: "https://blog.cloudflare.com/rss/", tier: fer}
+  - {id: gresearch, nome: "Google Research", tipo: rss, url: "https://research.google/blog/rss/", tier: fer}
+  - {id: deepmind, nome: "Google DeepMind", tipo: rss, url: "https://deepmind.google/blog/rss.xml", tier: fer}
+  - {id: openai, nome: "OpenAI", tipo: rss, url: "https://openai.com/news/rss.xml", tier: fer}
+  - {id: hf, nome: "Hugging Face", tipo: rss, url: "https://huggingface.co/blog/feed.xml", tier: fer}
+  - {id: awsbd, nome: "AWS Big Data", tipo: rss, url: "https://aws.amazon.com/blogs/big-data/feed/", tier: fer}
+  - id: anthropic-news
+    nome: "Anthropic News"
+    tipo: html
+    url: "https://www.anthropic.com/news"
+    tier: fer
+    base: "https://www.anthropic.com"
+    padrao_link: "^/news/[a-z0-9-]+$"
+    # slugs de categoria (links de navegação); o coletor também descarta, na listagem, links cujo
+    # texto é o próprio nome do slug (ex.: "Announcements").
+    excluir_slugs: [announcements, features, security, policy, product, research, company, societal-impacts, economic-futures, partnerships, customers, events, interpretability, alignment, education]
+    descricao_generica: "Anthropic is an AI safety and research company"
+
+  # --- Autores curados ---
+  - {id: willison, nome: "Simon Willison", tipo: rss, url: "https://simonwillison.net/atom/entries/", tier: aut}
+  - {id: benn, nome: "Benn Stancil", tipo: rss, url: "https://benn.substack.com/feed", tier: aut}
+  - {id: dew, nome: "Data Engineering Weekly", tipo: rss, url: "https://www.dataengineeringweekly.com/feed", tier: aut}
+  - {id: latent, nome: "Latent Space", tipo: rss, url: "https://www.latent.space/feed", tier: aut}
+  - {id: pragmatic, nome: "Pragmatic Engineer", tipo: rss, url: "https://newsletter.pragmaticengineer.com/feed", tier: aut}
+
+  # --- Medium aberto ---
+  - {id: medium-de, nome: "Medium (tag data-engineering)", tipo: rss, url: "https://medium.com/feed/tag/data-engineering", tier: med}
+  - {id: medium-llm, nome: "Medium (tag llm)", tipo: rss, url: "https://medium.com/feed/tag/llm", tier: med}

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garimpo</title>
+<meta name="description" content="Curadoria automática de blogs de tecnologia, dados e IA.">
+<meta name="theme-color" content="#e3120b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <div class="abar">
+    <div class="logo"><i></i>Garimpo</div>
+    <div class="srch"><input id="q" type="search" placeholder="Buscar nos títulos e resumos" aria-label="Buscar"></div>
+    <div class="stat"><span class="hora" id="hora">Carregando…</span><button class="lnk" id="fontesB" type="button">Fontes</button><button class="ib" id="cfgB" type="button" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+  </div>
+  <div class="abody">
+    <nav class="side" id="side" aria-label="Seções"></nav>
+    <div class="list" id="list"><p class="loading">Carregando os posts…</p></div>
+    <article class="read" id="read" aria-live="polite"></article>
+  </div>
+</div>
+
+<div class="dlg" id="dlgF" hidden>
+  <div class="dbox" role="dialog" aria-modal="true" aria-labelledby="dlgFT">
+    <h3 id="dlgFT">Saúde das fontes</h3>
+    <p id="dlgFP"></p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Fonte</th><th>Estado</th><th class="num">Posts em 30 dias</th><th>Último post</th></tr></thead><tbody id="ftb"></tbody></table></div>
+    <div class="dact"><button class="btn" id="dlgFX" type="button">Fechar</button></div>
+  </div>
+</div>
+
+<div class="dlg" id="dlgC" hidden>
+  <div class="dbox" role="dialog" aria-modal="true" aria-labelledby="dlgCT">
+    <h3 id="dlgCT">Ajustes</h3>
+    <label class="fld">Nome do vault do Obsidian<input id="vault" type="text" autocomplete="off" spellcheck="false"></label>
+    <p class="hint">O botão “Enviar ao Obsidian” cria a nota na pasta Clippings desse vault.</p>
+    <div class="dact"><button class="btn" id="dlgCX" type="button">Fechar</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastU" type="button">Desfazer</button></div>
+
+<script src="app.js"></script>
+<script>if("serviceWorker" in navigator){addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}</script>
+</body>
+</html>
