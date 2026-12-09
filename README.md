@@ -38,6 +38,8 @@ Acrescente uma entrada em `fontes.yml`:
 
 `tier` é `emp`, `fer`, `aut` ou `med`. Para blog sem RSS, use `tipo: html` com `base`, `padrao_link` (regex do caminho dos artigos), `excluir_slugs` e `descricao_generica`, como em Anthropic News. O raspador lê só artigos ainda não vistos (máx. 15 por rodada) e descarta os sem data (a data vem de `datePublished`, `article:published_time` ou `data-published-date`). Em fonte RSS, post sem resumo ganha o resumo da página (og:description, meta description ou 1º parágrafo; até 25 páginas por rodada, guardadas em `estado.json`); texto repetido em 3+ URLs da mesma fonte conta como genérico.
 
+Para site que barra robôs, `tipo: feedly` com `stream` (o streamId do Feedly) e `palavra_chave` opcional lê o cache público do Feedly (API não oficial, 1 chamada por rodada); o resumo vem do HTML completo do item.
+
 Fontes sem resposta por 3 rodadas seguidas entram em `data/alertas.txt` e abrem a issue "Fontes sem resposta".
 
 ## Leitor (nota completa no Obsidian)

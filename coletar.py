@@ -11,7 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 import feedparser
 import requests
@@ -389,6 +389,45 @@ def coletar_rss(fonte):
     return out, len(d.entries)
 
 
+FEEDLY_URL = "https://cloud.feedly.com/v3/streams/contents"
+
+
+def itens_feedly(dados, palavra_chave=None):
+    """Converte a resposta do Feedly na mesma estrutura de coletar_rss."""
+    out = []
+    for it in dados.get("items") or []:
+        alt = it.get("alternate") or []
+        link = alt[0].get("href") if alt and isinstance(alt[0], dict) else None
+        titulo = limpar_html(it.get("title", ""))
+        if not link or not titulo:
+            continue
+        kws = it.get("keywords") or []
+        if palavra_chave and palavra_chave not in kws:
+            continue
+        data = None
+        if isinstance(it.get("published"), (int, float)):
+            data = datetime.fromtimestamp(it["published"] / 1000, timezone.utc)
+        corpo = (it.get("summary") or it.get("content") or {}).get("content") or ""
+        out.append({
+            "t": titulo, "u": link, "d": data, "r": limpar_resumo(corpo, titulo),
+            "cats": list(kws), "autor": it.get("author"), "sem_query": False,
+        })
+    return out
+
+
+def coletar_feedly(fonte):
+    url = FEEDLY_URL + "?count=50&streamId=" + quote(fonte["stream"], safe="")
+    r = baixar(url)
+    r.raise_for_status()
+    try:
+        dados = r.json()
+    except ValueError as ex:
+        raise ValueError("JSON inválido do Feedly") from ex
+    if not isinstance(dados, dict):
+        raise ValueError("resposta inesperada do Feedly")
+    return itens_feedly(dados, fonte.get("palavra_chave")), len(dados.get("items") or [])
+
+
 def _slug_categoria(a, slug, excluir):
     if slug in excluir:
         return True
@@ -513,6 +552,8 @@ def main():
         try:
             if f["tipo"] == "rss":
                 ents, n = coletar_rss(f)
+            elif f["tipo"] == "feedly":
+                ents, n = coletar_feedly(f)
             else:
                 ents, n = coletar_html(f, estado, contadores)
             return f, ents, n, None

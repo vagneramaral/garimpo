@@ -204,5 +204,60 @@ class LinkedinListagem(unittest.TestCase):
         self.assertFalse(p.match("/blog/engineering/a/b/c"))
 
 
+class Feedly(unittest.TestCase):
+    DADOS = {"items": [
+        {"id": "a", "title": "Velox &amp; <b>Uber</b>", "published": 1765200000000,
+         "alternate": [{"href": "https://www.uber.com/us/en/blog/velox-at-uber/"}],
+         "summary": {"content": "<p>" + "Texto longo do artigo. " * 60 + "</p>"},
+         "keywords": ["Engineering", "Backend"], "author": "Fulano"},
+        {"id": "b", "title": "Anúncio", "published": 1765200000000,
+         "alternate": [{"href": "https://www.uber.com/us/en/blog/anuncio/"}],
+         "summary": {"content": "<p>x</p>"}, "keywords": ["Product"]},
+        {"id": "c", "title": "Sem link", "summary": {"content": "x"}},
+    ]}
+
+    def test_mapeia_item(self):
+        out = c.itens_feedly(self.DADOS)
+        self.assertEqual(len(out), 2)
+        e = out[0]
+        self.assertEqual(e["u"], "https://www.uber.com/us/en/blog/velox-at-uber/")
+        self.assertEqual(e["t"], "Velox & Uber")
+        self.assertEqual(e["d"].isoformat(), "2025-12-08T13:20:00+00:00")
+        self.assertLessEqual(len(e["r"]), c.RESUMO_MAX + 5)
+        self.assertNotIn("<", e["r"])
+        self.assertEqual(e["cats"], ["Engineering", "Backend"])
+
+    def test_palavra_chave(self):
+        out = c.itens_feedly(self.DADOS, "Engineering")
+        self.assertEqual([e["t"] for e in out], ["Velox & Uber"])
+
+    def test_erro_http(self):
+        class R:
+            def raise_for_status(self):
+                raise c.requests.HTTPError("403")
+        orig = c.baixar
+        c.baixar = lambda *a, **k: R()
+        try:
+            with self.assertRaises(c.requests.HTTPError):
+                c.coletar_feedly({"stream": "feed/https://x/y"})
+        finally:
+            c.baixar = orig
+
+    def test_json_invalido(self):
+        class R:
+            def raise_for_status(self):
+                pass
+
+            def json(self):
+                raise ValueError("x")
+        orig = c.baixar
+        c.baixar = lambda *a, **k: R()
+        try:
+            with self.assertRaises(ValueError):
+                c.coletar_feedly({"stream": "feed/https://x/y"})
+        finally:
+            c.baixar = orig
+
+
 if __name__ == "__main__":
     unittest.main()

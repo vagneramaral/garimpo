@@ -27,6 +27,8 @@ fontes:
     padrao_link: "^/research/[a-z0-9-]+$"
     excluir_slugs: []
     descricao_generica: "Anthropic is an AI safety and research company"
+  # uber.com barra robôs (406): lê o cache do Feedly de um RSSHub de terceiros (interface não oficial); se parar, tirar a fonte.
+  - {id: uber-eng, nome: "Uber Engineering", tipo: feedly, stream: "feed/https://rsshub.bestblogs.dev/uber/blog", palavra_chave: "Engineering", tier: emp}
   - {id: claude-dev, nome: "claude.dev", tipo: rss, url: "https://claude.dev/rss.xml", tier: emp}
 
   - id: linkedin-eng
