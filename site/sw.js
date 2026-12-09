@@ -1,5 +1,8 @@
-const VERSAO = "garimpo-shell-v3";
+const VERSAO = "garimpo-shell-v4";
 const SHELL = ["./", "index.html", "app.css", "app.js", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+
+const desatualizados = new Set(); // clientes que receberam do cache uma cópia já trocada na rede
+self.addEventListener("message", e => { if (e.data && e.data.tipo === "perguntar" && desatualizados.has(e.source.id)) e.source.postMessage({ tipo: "nova-versao" }); });
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -27,7 +30,26 @@ self.addEventListener("fetch", e => {
   // shell: responde do cache e atualiza em segundo plano (a próxima abertura já vem nova)
   e.respondWith(caches.open(VERSAO).then(async c => {
     const guardada = await c.match(req, { ignoreSearch: true });
-    const rede = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => guardada);
+    const copia = guardada ? guardada.clone() : null; // o corpo de "guardada" vai para a página
+    const rede = fetch(req, { cache: "no-cache" }).then(async r => {
+      if (r.ok) {
+        const nova = r.clone();
+        const p = url.pathname.replace(/^.*\//, "");
+        if (guardada && ["", "index.html", "app.js", "app.css", "config.js"].includes(p)) {
+          const [antes, depois] = await Promise.all([copia.text(), r.clone().text()]);
+          if (antes !== depois) {
+            await c.put(req, nova);
+            const cid = e.clientId || e.resultingClientId;
+            if (cid) desatualizados.add(cid);
+            const cs = await self.clients.matchAll({ includeUncontrolled: true, type: "window" });
+            for (const cl of cs) cl.postMessage({ tipo: "nova-versao" });
+            return r;
+          }
+        }
+        await c.put(req, nova);
+      }
+      return r;
+    }).catch(() => guardada);
     if (guardada) { e.waitUntil(rede); return guardada; }
     return rede;
   }));

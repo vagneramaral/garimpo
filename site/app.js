@@ -379,8 +379,8 @@ function abrirFontes() {
   $("dlgF").hidden = false; $("dlgFX").focus();
 }
 let toastTimer = null, desfazer = null;
-function aviso(txt, undo) {
-  $("toastT").textContent = txt; $("toastU").hidden = !undo; desfazer = undo; $("toast").hidden = false;
+function aviso(txt, undo, rotulo) {
+  $("toastT").textContent = txt; $("toastU").textContent = rotulo || "Desfazer"; $("toastU").hidden = !undo; desfazer = undo; $("toast").hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; desfazer = null; }, 6000);
 }
 function marcarLista() {
@@ -549,4 +549,14 @@ async function carregar() {
   sincronizar();
 }
 carregar();
+let versaoAvisada = false;
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => {
+  if (!e.data || e.data.tipo !== "nova-versao" || versaoAvisada) return;
+  versaoAvisada = true;
+  aviso("Versão nova do Garimpo.", () => location.reload(), "Atualizar");
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then(reg => {
+  // a mensagem do SW pode sair antes de este script ouvir: pergunta de novo depois de a rede responder
+  for (const ms of [0, 2500]) setTimeout(() => { if (reg.active) reg.active.postMessage({ tipo: "perguntar" }); }, ms);
+});
 })();
