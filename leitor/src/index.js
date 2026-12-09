@@ -109,10 +109,10 @@ export default {
     } catch (e) { return json({ erro: "falha ao buscar: " + (e && e.name === "TimeoutError" ? "tempo esgotado" : "rede") }, 502, h); }
     if (!resp.ok) {
       // Sites que barram robôs (Medium e domínios do Medium): o feed do blog traz o post inteiro.
-      if ([401, 403, 429].includes(resp.status)) {
-        const f = await peloFeed(alvo);
+      if ([401, 403, 406, 429].includes(resp.status)) {
+        const f = (await peloFeedly(alvo)) || await peloFeed(alvo);
         if (f.html) {
-          const out = new Response(f.html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "X-Url-Final": f.final, "X-Origem": "feed", "Cache-Control": "public, max-age=21600" } });
+          const out = new Response(f.html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "X-Url-Final": f.final, "X-Origem": f.origem || "feed", "Cache-Control": "public, max-age=21600" } });
           ctx.waitUntil(cache.put(chave, out.clone()));
           return withCors(out, h);
         }
@@ -204,6 +204,32 @@ async function peloFeed(alvo) {
     motivos.push("post fora do feed");
   }
   return { html: null, motivo: [...new Set(motivos)].join(", ") || "sem feed" };
+}
+
+// ---- leitura pelo cache do Feedly (sites que barram robôs, ex.: uber.com) ----
+const FEEDLY_STREAMS = { "www.uber.com": "feed/https://rsshub.bestblogs.dev/uber/blog" };
+const semBarra = u => String(u).replace(/\/+$/, "");
+
+async function peloFeedly(alvo) {
+  let host;
+  try { host = new URL(alvo).hostname; } catch { return null; }
+  const stream = FEEDLY_STREAMS[host];
+  if (!stream) return null;
+  try {
+    const r = await fetch("https://cloud.feedly.com/v3/streams/contents?count=100&streamId=" + encodeURIComponent(stream), {
+      signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Mozilla/5.0 (compatible; garimpo/1.0)" },
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    const it = (d.items || []).find(x => x.alternate && x.alternate[0] && semBarra(x.alternate[0].href) === semBarra(alvo));
+    const corpo = it && it.summary && it.summary.content;
+    if (!corpo) return null;
+    const titulo = escHtml(it.title || "");
+    return {
+      html: '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + titulo + "</title></head><body><article><h1>" + titulo + "</h1>" + corpo + "</article></body></html>",
+      final: alvo, origem: "feedly",
+    };
+  } catch { return null; }
 }
 
 // ---- sincronia de marcas (lido, favorito, descarte) ----
