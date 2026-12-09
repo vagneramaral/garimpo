@@ -53,7 +53,6 @@ fontes:
 
   # --- Autores curados ---
   - {id: willison, nome: "Simon Willison", tipo: rss, url: "https://simonwillison.net/atom/entries/", tier: aut}
-  - {id: benn, nome: "Benn Stancil", tipo: rss, url: "https://benn.substack.com/feed", tier: aut}
   - {id: dew, nome: "Data Engineering Weekly", tipo: rss, url: "https://www.dataengineeringweekly.com/feed", tier: aut}
   - {id: latent, nome: "Latent Space", tipo: rss, url: "https://www.latent.space/feed", tier: aut}
   - {id: pragmatic, nome: "Pragmatic Engineer", tipo: rss, url: "https://newsletter.pragmaticengineer.com/feed", tier: aut}
