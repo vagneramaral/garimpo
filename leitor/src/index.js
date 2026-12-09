@@ -99,6 +99,16 @@ export default {
       return r;
     }
 
+    // Site que barra robôs e tem cópia no Feedly (uber.com): lê só pelo Feedly, sem buscar o site.
+    const soFeedly = (() => { try { return !!FEEDLY_STREAMS[new URL(alvo).hostname]; } catch { return false; } })();
+    if (soFeedly) {
+      const f = await peloFeedly(alvo);
+      if (!f || !f.html) return json({ erro: "post fora do cache do Feedly" }, 502, h);
+      const out = new Response(f.html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "X-Url-Final": f.final, "X-Origem": "feedly", "Cache-Control": "public, max-age=21600" } });
+      ctx.waitUntil(cache.put(chave, out.clone()));
+      return withCors(out, h);
+    }
+
     let resp;
     try {
       resp = await fetch(alvo, {
