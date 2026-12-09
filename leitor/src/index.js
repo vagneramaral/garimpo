@@ -70,6 +70,7 @@ async function lerLimitado(resp) {
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
+    if (u.pathname === "/sync") return sync(req, env);
     if (u.pathname !== "/pagina") return json({ erro: "nao encontrado" }, 404);
     if (req.method !== "GET" && req.method !== "OPTIONS") return json({ erro: "metodo nao permitido" }, 405);
 
@@ -203,4 +204,83 @@ async function peloFeed(alvo) {
     motivos.push("post fora do feed");
   }
   return { html: null, motivo: [...new Set(motivos)].join(", ") || "sem feed" };
+}
+
+// ---- sincronia de marcas (lido, favorito, descarte) ----
+const SYNC_MAX_MARCAS = 2000;
+const SYNC_MAX_BYTES = 1024 * 1024;
+
+function corsSync(origem) {
+  return {
+    "Access-Control-Allow-Origin": origem,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin",
+  };
+}
+
+async function chaveValida(req, env) {
+  const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get("Authorization") || "");
+  if (!m || !env.CHAVE_SHA256 || !/^[0-9a-f]{64}$/i.test(env.CHAVE_SHA256)) return false;
+  const a = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(m[1])));
+  const b = new Uint8Array(32);
+  const hex = env.CHAVE_SHA256.toLowerCase();
+  for (let i = 0; i < 32; i++) b[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+
+const cortar = (v, n) => (typeof v === "string" ? v.slice(0, n) : null);
+const bit = v => (v === 1 || v === true ? 1 : 0);
+
+function limparMarca(m) {
+  if (!m || typeof m !== "object" || typeof m.id !== "string" || !m.id || m.id.length > 200) return null;
+  if (typeof m.em !== "number" || !Number.isFinite(m.em) || m.em <= 0) return null;
+  const g = Array.isArray(m.g) ? m.g.filter(x => typeof x === "string").slice(0, 10).map(x => x.slice(0, 60)) : [];
+  return {
+    id: m.id, lido: bit(m.lido), fav: bit(m.fav), descarte: bit(m.descarte), em: Math.floor(m.em),
+    t: cortar(m.t, 300), u: cortar(m.u, 2000), s: cortar(m.s, 100), sn: cortar(m.sn, 100), d: cortar(m.d, 40), g: JSON.stringify(g),
+  };
+}
+
+async function sync(req, env) {
+  const origem = req.headers.get("Origin");
+  const ok = String(env.ORIGENS || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (origem !== null && !ok.includes(origem)) return json({ erro: "origem nao permitida" }, 403);
+  const h = origem ? corsSync(origem) : {};
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+  if (req.method !== "POST") return json({ erro: "metodo nao permitido" }, 405, h);
+  if (!(await chaveValida(req, env))) return json({ erro: "chave invalida" }, 401, h);
+
+  const txt = await req.text();
+  if (new TextEncoder().encode(txt).length > SYNC_MAX_BYTES) return json({ erro: "corpo maior que 1 MB" }, 413, h);
+  let corpo;
+  try { corpo = JSON.parse(txt); } catch { return json({ erro: "json invalido" }, 400, h); }
+  if (!corpo || typeof corpo !== "object") return json({ erro: "corpo invalido" }, 400, h);
+  const desde = Number.isFinite(corpo.desde) && corpo.desde > 0 ? Math.floor(corpo.desde) : 0;
+  const recebidas = Array.isArray(corpo.marcas) ? corpo.marcas : [];
+  if (recebidas.length > SYNC_MAX_MARCAS) return json({ erro: "mais de 2000 marcas" }, 413, h);
+
+  const agora = Date.now();
+  const stmts = [];
+  for (const bruta of recebidas) {
+    const m = limparMarca(bruta);
+    if (!m) continue;
+    stmts.push(env.DB.prepare(
+      "INSERT INTO marcas (id, lido, fav, descarte, em, at, t, u, s, sn, d, g) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) " +
+      "ON CONFLICT(id) DO UPDATE SET lido=excluded.lido, fav=excluded.fav, descarte=excluded.descarte, em=excluded.em, at=excluded.at, " +
+      "t=excluded.t, u=excluded.u, s=excluded.s, sn=excluded.sn, d=excluded.d, g=excluded.g WHERE excluded.em > marcas.em"
+    ).bind(m.id, m.lido, m.fav, m.descarte, m.em, agora, m.t, m.u, m.s, m.sn, m.d, m.g));
+  }
+  try {
+    if (stmts.length) await env.DB.batch(stmts);
+    const r = await env.DB.prepare("SELECT id, lido, fav, descarte, em, at, t, u, s, sn, d, g FROM marcas WHERE at > ?1 ORDER BY at").bind(desde).all();
+    const marcas = (r.results || []).map(x => {
+      let g = []; try { g = JSON.parse(x.g || "[]"); } catch { /* vazio */ }
+      return { ...x, g };
+    });
+    return json({ agora, marcas }, 200, h);
+  } catch (e) {
+    return json({ erro: "banco indisponivel" }, 500, h);
+  }
 }

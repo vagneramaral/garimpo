@@ -5,3 +5,9 @@ compatibility_date = "2026-12-01"
 [vars]
 ORIGENS = "https://vagneramaral.github.io,http://localhost:8765"
 ITEMS_URL = "https://vagneramaral.github.io/garimpo/data/items.json"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "garimpo"
+database_id = "da5faf14-e502-408a-bb84-3fc35b0fbca2"
+migrations_dir = "migrations"

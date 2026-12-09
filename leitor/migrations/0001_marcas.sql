@@ -1,0 +1,15 @@
+CREATE TABLE marcas (
+  id TEXT PRIMARY KEY,
+  lido INTEGER NOT NULL DEFAULT 0,
+  fav INTEGER NOT NULL DEFAULT 0,
+  descarte INTEGER NOT NULL DEFAULT 0,
+  em INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  t TEXT,
+  u TEXT,
+  s TEXT,
+  sn TEXT,
+  d TEXT,
+  g TEXT
+);
+CREATE INDEX idx_marcas_at ON marcas (at);
