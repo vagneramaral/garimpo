@@ -58,10 +58,21 @@ fontes:
     url: "https://www.anthropic.com/news"
     tier: fer
     base: "https://www.anthropic.com"
-    padrao_link: "^/news/[a-z0-9-]+$"
-    # slugs de categoria (links de navegação); o coletor também descarta, na listagem, links cujo
+    # anúncios de modelo ficam na raiz do site desde o Opus 5.5; o padrão também pega research, institute e features.
+    padrao_link: &anthropic_link "^/(?:(?:news|research|institute|features)/)?[A-Za-z0-9-]+$"
+    # slugs de categoria e de navegação; o coletor também descarta, na listagem, links cujo
     # texto é o próprio nome do slug (ex.: "Announcements").
-    excluir_slugs: [announcements, features, security, policy, product, research, company, societal-impacts, economic-futures, partnerships, customers, events, interpretability, alignment, education]
+    excluir_slugs: &anthropic_excluir [announcements, features, security, policy, product, research, company, societal-impacts, economic-futures, partnerships, customers, events, interpretability, alignment, education, news, search, science, engineering, institute, press-kit, constitution, careers]
+    descricao_generica: "Anthropic is an AI safety and research company"
+  # depois da anthropic-news: URL nas duas fica com a primeira do arquivo.
+  - id: anthropic-research
+    nome: "Anthropic Research"
+    tipo: html
+    url: "https://www.anthropic.com/research"
+    tier: fer
+    base: "https://www.anthropic.com"
+    padrao_link: *anthropic_link
+    excluir_slugs: *anthropic_excluir
     descricao_generica: "Anthropic is an AI safety and research company"
 
   # --- Autores curados ---

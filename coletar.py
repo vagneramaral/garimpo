@@ -450,7 +450,7 @@ def ler_artigo_anthropic(url, fonte, contadores):
     return {"t": titulo, "u": url, "d": data, "r": resumo, "cats": [], "autor": None, "sem_query": False}
 
 
-def coletar_html(fonte, estado, contadores):
+def coletar_html(fonte, estado, contadores, vistos_antes):
     r = baixar(fonte["url"])
     r.raise_for_status()
     soup = BeautifulSoup(r.text, "html.parser")
@@ -474,11 +474,11 @@ def coletar_html(fonte, estado, contadores):
     novos = []
     for h in links:
         url = normalizar_url(fonte["base"] + h)
-        if id_de(url) not in vistos:
+        if id_de(url) not in vistos_antes:
             novos.append(url)
     out = []
     for url in novos[:MAX_NOVOS_HTML]:
-        if id_de(url) in vistos:  # salvaguarda: nunca deve ocorrer
+        if id_de(url) in vistos_antes:  # salvaguarda: nunca deve ocorrer
             contadores["relidas"] += 1
         try:
             it = ler_artigo_anthropic(url, fonte, contadores)
@@ -548,6 +548,9 @@ def main():
     contadores = {"paginas_resumo": 0, "paginas": 0, "paginas_anthropic": 0, "relidas": 0, "hn": 0}
 
     # 1) coleta em paralelo
+    # snapshot: listagens que repetem URL não dependem de qual thread chega primeiro (a fusão segue o fontes.yml)
+    vistos_antes = frozenset(estado["vistos"])
+
     def tarefa(f):
         try:
             if f["tipo"] == "rss":
@@ -555,7 +558,7 @@ def main():
             elif f["tipo"] == "feedly":
                 ents, n = coletar_feedly(f)
             else:
-                ents, n = coletar_html(f, estado, contadores)
+                ents, n = coletar_html(f, estado, contadores, vistos_antes)
             return f, ents, n, None
         except Exception as ex:
             return f, [], 0, (type(ex).__name__ + ": " + str(ex))[:140]

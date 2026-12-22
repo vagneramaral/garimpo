@@ -204,6 +204,60 @@ class LinkedinListagem(unittest.TestCase):
         self.assertFalse(p.match("/blog/engineering/a/b/c"))
 
 
+class AnthropicListagens(unittest.TestCase):
+    FONTES = ("anthropic-news", "anthropic-research")
+
+    def fonte(self, fid):
+        d = yaml.safe_load((Path(c.__file__).parent / "fontes.yml").read_text(encoding="utf-8"))
+        return next(x for x in d["fontes"] if x["id"] == fid)
+
+    def test_padrao_e_exclusoes(self):
+        import re
+        aceita = ["/claude-opus-5-6-and-sonnet-5-6", "/conjectures", "/news/ipo-close",
+                  "/research/aligning-claude", "/institute/scaling-agents"]
+        fora_do_padrao = ["/", "/research/team/alignment", "/claude/opus"]
+        excluidos = ["/news", "/search", "/science", "/research", "/engineering", "/institute",
+                     "/press-kit", "/news/announcements"]
+        for fid in self.FONTES:
+            f = self.fonte(fid)
+            p, excluir = re.compile(f["padrao_link"]), set(f["excluir_slugs"])
+            for h in aceita:
+                self.assertTrue(p.match(h) and h.rsplit("/", 1)[-1] not in excluir, (fid, h))
+            for h in fora_do_padrao:
+                self.assertFalse(p.match(h), (fid, h))
+            for h in excluidos:
+                self.assertTrue(p.match(h), (fid, h))
+                self.assertIn(h.rsplit("/", 1)[-1], excluir, (fid, h))
+
+    def test_url_em_duas_fontes_usa_o_snapshot_de_vistos(self):
+        class R:
+            text = '<a href="/novo-post">Novo post</a><a href="/ja-visto">Visto</a>'
+
+            def raise_for_status(self):
+                pass
+        lidas = []
+
+        def ler(url, fonte, contadores):
+            lidas.append(url)
+            return {"t": "x", "u": url, "d": c.agora()}
+        base = "https://www.anthropic.com"
+        visto = c.id_de(c.normalizar_url(base + "/ja-visto"))
+        estado = {"vistos": {visto: c.iso(c.agora())}}
+        antes = frozenset(estado["vistos"])
+        contadores = {"relidas": 0}
+        orig = c.baixar, c.ler_artigo_anthropic
+        c.baixar, c.ler_artigo_anthropic = lambda *a, **k: R(), ler
+        try:
+            saidas = [c.coletar_html(self.fonte(fid), estado, contadores, antes)[0] for fid in self.FONTES]
+        finally:
+            c.baixar, c.ler_artigo_anthropic = orig
+        for out in saidas:
+            self.assertEqual([i["u"] for i in out], [base + "/novo-post"])
+        self.assertEqual(lidas, [base + "/novo-post"] * 2)
+        self.assertEqual(contadores["relidas"], 0)
+        self.assertIn(c.id_de(base + "/novo-post"), estado["vistos"])
+
+
 class Feedly(unittest.TestCase):
     DADOS = {"items": [
         {"id": "a", "title": "Velox &amp; <b>Uber</b>", "published": 1765200000000,
