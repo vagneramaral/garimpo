@@ -498,6 +498,11 @@ def nota_base(it, tiers):
     return tiers[it["tier"]]["peso"] + it["m"] + it["p"]
 
 
+def principal(membros, tiers, oficiais):
+    """Card principal do grupo: a fonte oficial (quem anunciou) vem antes de quem comenta; depois, a maior nota."""
+    return max(membros, key=lambda x: (x["s"] in oficiais, nota_base(x, tiers), x["d"]))
+
+
 def consultar_hn(url_norm):
     r = requests.get("https://hn.algolia.com/api/v1/search",
                      params={"query": url_norm, "restrictSearchableAttributes": "url", "tags": "story"},
@@ -659,9 +664,10 @@ def main():
         it["c"] = []
     recentes = [i for i in itens if parse_iso(i["d"]) >= agora_ - timedelta(hours=72)]
     removidos = set()
+    oficiais = {f["id"] for f in fontes if f.get("oficial")}
     for grupo in agrupar(recentes):
         membros = [recentes[i] for i in grupo]
-        princ = max(membros, key=lambda x: (nota_base(x, tiers), x["d"]))
+        princ = principal(membros, tiers, oficiais)
         outros = [x for x in membros if x is not princ]
         fontes_extra = {x["s"] for x in outros if x["s"] != princ["s"]}
         princ["k_agr"] = min(14, 7 * len(fontes_extra))

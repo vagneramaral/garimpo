@@ -85,6 +85,25 @@ class Agrupamento(unittest.TestCase):
         self.assertTrue(c.mesmo_assunto(c.tokens("Spark streaming gets faster"), c.tokens("Faster Spark streaming gets")))
 
 
+class PrincipalDoGrupo(unittest.TestCase):
+    TIERS = {"fer": {"peso": 22}, "aut": {"peso": 24}}
+
+    def item(self, s, tier, m, d="2026-12-21T00:00:00Z"):
+        return {"s": s, "tier": tier, "m": m, "p": 0, "d": d}
+
+    def test_fonte_oficial_vence_nota_maior(self):
+        com, ofi = self.item("latent", "aut", 21.5, "2026-12-22T03:18:21Z"), self.item("anthropic-news", "fer", 15.5)
+        self.assertIs(c.principal([com, ofi], self.TIERS, {"anthropic-news"}), ofi)
+
+    def test_sem_oficial_vence_a_maior_nota(self):
+        a, b = self.item("latent", "aut", 21.5), self.item("openai", "fer", 15.5)
+        self.assertIs(c.principal([b, a], self.TIERS, {"anthropic-news"}), a)
+
+    def test_so_a_anthropic_news_e_oficial(self):
+        fs = yaml.safe_load((Path(c.__file__).parent / "fontes.yml").read_text(encoding="utf-8"))["fontes"]
+        self.assertEqual([f["id"] for f in fs if f.get("oficial")], ["anthropic-news"])
+
+
 class NotaTema(unittest.TestCase):
     def test_peso_do_titulo_vale_1_5(self):
         _, m_tit, _ = c.calc_tema("dbt for finance", "", [], PERFIL)

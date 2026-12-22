@@ -57,6 +57,7 @@ fontes:
     tipo: html
     url: "https://www.anthropic.com/news"
     tier: fer
+    oficial: true  # num grupo, o anúncio vira o card principal, e os comentários ficam embaixo
     base: "https://www.anthropic.com"
     # anúncios de modelo ficam na raiz do site desde o Opus 5.5; o padrão também pega research, institute e features.
     padrao_link: &anthropic_link "^/(?:(?:news|research|institute|features)/)?[A-Za-z0-9-]+$"
